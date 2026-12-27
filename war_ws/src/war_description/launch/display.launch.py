@@ -1,38 +1,39 @@
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+from launch.substitutions import Command
 from launch_ros.actions import Node
-import xacro
 
 def generate_launch_description():
+    # Package and file paths
+    pkg_share = get_package_share_directory('war_description')
+    xacro_file = os.path.join(pkg_share, 'urdf', 'robot.urdf.xacro')
 
-    package_name = 'robot_description'
-    urdf_file = os.path.join(
-        get_package_share_directory(package_name),
-        'urdf', 
-        'robot.urdf.xacro'
-    )
-
-    with open(urdf_file, 'r', encoding='utf-8') as file:
-        robot_description = xacro.process_file(urdf_file).toxml()
-
+    # 1. Robot State Publisher (compiles Xacro and publishes TF tree & robot_description)
     robot_state_publisher_node = Node(
         package='robot_state_publisher',
         executable='robot_state_publisher',
         output='screen',
-        parameters=[{'robot_description': robot_description}]
+        parameters=[{
+            'robot_description': Command(['xacro ', xacro_file]),
+            'use_sim_time': False
+        }]
     )
 
+    # 2. Joint State Publisher GUI (slider controls for joints in RViz)
     joint_state_publisher_gui_node = Node(
         package='joint_state_publisher_gui',
         executable='joint_state_publisher_gui',
+        name='joint_state_publisher_gui',
         output='screen'
     )
 
+    # 3. RViz2 Node
     rviz_node = Node(
         package='rviz2',
         executable='rviz2',
-        output='screen',
+        name='rviz2',
+        output='screen'
     )
 
     return LaunchDescription([
